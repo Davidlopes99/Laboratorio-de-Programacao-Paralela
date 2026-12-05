@@ -1,0 +1,35 @@
+name: Parallel programming checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  correctness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check OpenMP against the sequential reference
+        run: |
+          gcc -std=c11 -O2 -Wall -Wextra -fopenmp -Dmain=benchmark_main -c Trabalho_OMP/bubble_sort.c -o /tmp/sort.o
+          gcc -std=c11 -O2 -Wall -Wextra -fopenmp Trabalho_OMP/test_sort.c /tmp/sort.o -o /tmp/test-sort
+          /tmp/test-sort
+      - name: Install Open MPI
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openmpi-bin libopenmpi-dev
+      - name: Build and compare MPI examples
+        run: |
+          mpicc -O2 Trabalho_mpi_1/Naive.c -lm -o /tmp/naive
+          mpicc -O2 Trabalho_mpi_1/Bag_Of_Tasks.c -lm -o /tmp/bag
+          timeout 20s mpirun --oversubscribe -n 2 /tmp/naive 100 1 | tee /tmp/naive.out
+          timeout 20s mpirun --oversubscribe -n 2 /tmp/bag 100 1 | tee /tmp/bag.out
+          grep -F '100: 25' /tmp/naive.out
+          grep -F '100: 25' /tmp/bag.out
