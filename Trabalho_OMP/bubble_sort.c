@@ -3,27 +3,23 @@
 #include <omp.h>
 
 void bubbleSortParallel(int *arr, int n, int num_threads) {
-    int i, j, temp;
-    int swapped;
+    for (int round = 0; round < n / 2 + n % 2; ++round) {
+        int swapped = 0;
 
-    omp_set_num_threads(num_threads);
-
-    for (i = 0; i < n - 1; i++) {
-        swapped = 0;
-
-        #pragma omp parallel for shared(arr, swapped)
-        for (j = 0; j < n - i - 1; j++) {
-            if (arr[j] > arr[j + 1]) {
-                // Swap
-                temp = arr[j];
-                arr[j] = arr[j + 1];
-                arr[j + 1] = temp;
-
-                swapped = 1;
+        // Pairs in the same phase do not share elements.
+        for (int phase = 0; phase < 2; ++phase) {
+            #pragma omp parallel for num_threads(num_threads) reduction(|:swapped)
+            for (int index = phase; index < n - 1; index += 2) {
+                if (arr[index] > arr[index + 1]) {
+                    int value = arr[index];
+                    arr[index] = arr[index + 1];
+                    arr[index + 1] = value;
+                    swapped = 1;
+                }
             }
         }
 
-        if (swapped == 0)
+        if (!swapped)
             break;
     }
 }
