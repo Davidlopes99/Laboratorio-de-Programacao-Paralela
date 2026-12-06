@@ -1,0 +1,12 @@
+Linux 7.0.0-1018-aws x86_64
+Architecture:                            x86_64
+CPU(s):                                  4
+Model name:                              Intel(R) Xeon(R) 6975P-C
+Thread(s) per core:                      2
+Core(s) per socket:                      2
+Hypervisor vendor:                       KVM
+Available logical CPUs: 4
+gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+libgomp: /usr/lib/x86_64-linux-gnu/libgomp.so.1.0.0
+Flags: -std=c11 -O2 -Wall -Wextra -fopenmp
+OpenMP: dynamic teams disabled, no affinity, team limit 4
