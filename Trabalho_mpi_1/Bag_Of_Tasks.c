@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
+#include <limits.h>
 #include "mpi.h"
 
 #define CHUNK 500000
@@ -28,8 +29,21 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    int N = atoi(argv[1]);
-    int metodo = atoi(argv[2]); // 1..9
+    char *end;
+    long limit = strtol(argv[1], &end, 10);
+    if (*end || end == argv[1] || limit < 0 || limit > INT_MAX - CHUNK) {
+        if (rank == 0) fprintf(stderr, "Limite N invalido.\n");
+        MPI_Finalize();
+        return 1;
+    }
+    long method = strtol(argv[2], &end, 10);
+    if (*end || end == argv[2] || method < 1 || method > 9) {
+        if (rank == 0) fprintf(stderr, "Metodo deve estar entre 1 e 9.\n");
+        MPI_Finalize();
+        return 1;
+    }
+    int N = (int)limit;
+    int metodo = (int)method;
 
     // 1..5 = Send, Isend, Rsend, Bsend, Ssend
     // 6..9 = mesmos 1..4, mas com Irecv ao invés de Recv
@@ -42,8 +56,9 @@ int main(int argc, char *argv[]) {
 
     if (sendCode == 4) {
         // Para Bsend (4) precisamos de buffer
-        int bufsize = MPI_BSEND_OVERHEAD + sizeof(int);
+        int bufsize = (rank == 0 ? size - 1 : 1) * (MPI_BSEND_OVERHEAD + sizeof(int));
         char *buf = malloc(bufsize);
+        if (!buf) MPI_Abort(MPI_COMM_WORLD, 1);
         MPI_Buffer_attach(buf, bufsize);
     }
     
@@ -81,10 +96,10 @@ int main(int argc, char *argv[]) {
                         MPI_Ssend(&next,1,MPI_INT,dst,tag,MPI_COMM_WORLD);
                         break;
             }
-            next += CHUNK;
+            if (next <= N) next += CHUNK;
         }
 
-        int total = 1;  // contabiliza o 2
+        int total = N >= 2;  // contabiliza o 2
         // loop de coleta e redistribuição
         while (active > 0) {
             int cnt;
@@ -131,7 +146,7 @@ int main(int argc, char *argv[]) {
                         MPI_Ssend(&next,1,MPI_INT,src,tag,MPI_COMM_WORLD);
                         break;
             }
-            next += CHUNK;
+            if (next <= N) next += CHUNK;
         }
 
         double t1 = MPI_Wtime();
@@ -143,14 +158,14 @@ int main(int argc, char *argv[]) {
         while (1) {
             int start, tag_recv;
             
-            // Para Rsend: primeiro notifica o mestre que o receive está postado
+            // Post the matching receive before announcing readiness.
             if (sendCode == 3) {
                 int ready = 1;
+                MPI_Irecv(&start, 1, MPI_INT, 0, MPI_ANY_TAG, MPI_COMM_WORLD, &req);
                 MPI_Send(&ready, 1, MPI_INT, 0, rsend_prep_tag, MPI_COMM_WORLD);
-            }
-            
-            // recebe tarefa
-            if (!useIrecv) {
+                MPI_Wait(&req, &stat);
+                tag_recv = stat.MPI_TAG;
+            } else if (!useIrecv) {
                 MPI_Recv(&start,1,MPI_INT,0,MPI_ANY_TAG,
                          MPI_COMM_WORLD,&stat);
                 tag_recv = stat.MPI_TAG;
@@ -173,14 +188,7 @@ int main(int argc, char *argv[]) {
                 case 2: MPI_Isend(&cnt,1,MPI_INT,0,0,MPI_COMM_WORLD,&req);
                         MPI_Wait(&req,&stat);
                         break;
-                case 3:
-                        MPI_Send(&cnt,1,MPI_INT,0,0,MPI_COMM_WORLD);
-                        // Para o próximo Rsend, primeiro notifica o mestre
-                        if (tag_recv != 0) { // Não notificar se foi a última iteração
-                            int ready = 1;
-                            MPI_Send(&ready, 1, MPI_INT, 0, rsend_prep_tag, MPI_COMM_WORLD);
-                        }
-                        break;
+                case 3: MPI_Send(&cnt,1,MPI_INT,0,0,MPI_COMM_WORLD); break;
                 case 4:
                         MPI_Bsend(&cnt,1,MPI_INT,0,0,MPI_COMM_WORLD);
                         break;

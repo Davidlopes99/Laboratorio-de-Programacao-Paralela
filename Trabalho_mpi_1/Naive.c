@@ -1,6 +1,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
+#include <errno.h>
+#include <limits.h>
 #include "mpi.h"
 
 // Função para verificar se um número é primo
@@ -37,7 +39,7 @@ int main(int argc, char *argv[]) {
             printf("metodo_comunicacao (1-10):\n");
             printf("1: MPI_Send + MPI_Recv\n");
             printf("2: MPI_Isend + MPI_Recv\n");
-            printf("3: MPI_Rsend + MPI_Recv\n");
+            printf("3: MPI_Rsend + recebimentos pre-postados\n");
             printf("4: MPI_Bsend + MPI_Recv\n");
             printf("5: MPI_Ssend + MPI_Recv\n");
             printf("6: MPI_Send + MPI_Irecv\n");
@@ -49,16 +51,25 @@ int main(int argc, char *argv[]) {
         MPI_Finalize();
         return 0;
     } else {
-        n = strtol(argv[1], (char **) NULL, 10);
+        char *end;
+        errno = 0;
+        n = strtol(argv[1], &end, 10);
+        if (errno || end == argv[1] || *end || n < 0 || n > INT_MAX) {
+            if (meu_ranque == 0)
+                fprintf(stderr, "Limite invalido: use um inteiro entre 0 e %d.\n", INT_MAX);
+            MPI_Finalize();
+            return 1;
+        }
         if (argc >= 3) {
-            metodo_comunicacao = atoi(argv[2]);
-            if (metodo_comunicacao < 1 || metodo_comunicacao > 10) {
+            long metodo = strtol(argv[2], &end, 10);
+            if (end == argv[2] || *end || metodo < 1 || metodo > 10) {
                 if (meu_ranque == 0) {
                     printf("Método de comunicação deve estar entre 1 e 10\n");
                 }
                 MPI_Finalize();
-                return 0;
+                return 1;
             }
+            metodo_comunicacao = (int)metodo;
         }
     }
     
@@ -89,35 +100,18 @@ int main(int argc, char *argv[]) {
         if (meu_ranque == 0) {
             // Processo 0: inicializa array para armazenar resultados
             int *resultados = (int*)malloc(sizeof(int) * num_procs);
-            MPI_Request *requests = NULL;
-            
-            // Armazena o próprio resultado do processo 0
+            MPI_Request *requests = malloc(sizeof(*requests) * num_procs);
+            if (!resultados || !requests) MPI_Abort(MPI_COMM_WORLD, 1);
             resultados[0] = cont;
-            
-            if (metodo_comunicacao == 8) {
-                // Para MPI_Irecv, alocamos requests
-                requests = (MPI_Request*)malloc(sizeof(MPI_Request) * (num_procs - 1));
-                
-                // Postamos todos os recebimentos não-bloqueantes
-                for (i = 1; i < num_procs; i++) {
-                    MPI_Irecv(&resultados[i], 1, MPI_INT, i, 0, MPI_COMM_WORLD, &requests[i-1]);
-                }
+
+            // Ready sends require matching receives before the barrier releases.
+            for (i = 1; i < num_procs; i++) {
+                MPI_Irecv(&resultados[i], 1, MPI_INT, i, 0, MPI_COMM_WORLD, &requests[i-1]);
             }
-            
-            // Barreira para sinalizar que os recebimentos foram postados
             MPI_Barrier(MPI_COMM_WORLD);
-            
-            if (metodo_comunicacao == 3) {
-                // Para MPI_Recv, recebemos bloqueantemente após a barreira
-                for (i = 1; i < num_procs; i++) {
-                    MPI_Recv(&resultados[i], 1, MPI_INT, i, 0, MPI_COMM_WORLD, &status);
-                }
-            } else { // metodo_comunicacao == 8
-                // Para MPI_Irecv, esperamos que as operações completem
-                MPI_Waitall(num_procs - 1, requests, MPI_STATUSES_IGNORE);
-                free(requests);
-            }
-            
+            MPI_Waitall(num_procs - 1, requests, MPI_STATUSES_IGNORE);
+            free(requests);
+
             // Soma todos os resultados
             total = 0;
             for (i = 0; i < num_procs; i++) {
@@ -210,7 +204,7 @@ int main(int argc, char *argv[]) {
     // Processo 0 imprime o resultado final
     if (meu_ranque == 0) {
         // Adiciona o número 2, que também é primo
-        total += 1;
+        total += n >= 2;
         
         printf("Método de comunicação utilizado: %d\n", metodo_comunicacao);
         printf("Quantidade de primos entre 1 e %ld: %d\n", n, total);
