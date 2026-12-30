@@ -23,10 +23,10 @@ make clean
 
 Available targets:
 
-- `make build` — compiles OpenMP sorting checks (`build/test-sort`) and both MPI programs (`build/naive`, `build/bag`) from source.
+- `make build` — compiles OpenMP sorting checks (`bin/test-sort`) and both MPI programs (`bin/naive`, `bin/bag`) from source.
 - `make test` — runs OpenMP sorting correctness tests (`make test-omp`) and all **19 MPI communication modes** (`make test-mpi`: 10 static + 9 dynamic, boundary `n=1`, `n=1,000,000` → `78,498` primes, and invalid argument rejection).
 - `make bench` — runs the reproducible OpenMP timing harness and writes raw CSV and environment metadata to `benchmark-output/`.
-- `make clean` — removes `build/` and `benchmark-output/`.
+- `make clean` — removes `bin/` and `benchmark-output/`.
 
 Manual commands (equivalent to `make test`):
 

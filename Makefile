@@ -3,7 +3,7 @@ MPICC ?= mpicc
 MPIRUN ?= mpirun
 CFLAGS ?= -std=c11 -O2 -Wall -Wextra
 MPIFLAGS ?= -O2 -Wall -Wextra
-BUILD_DIR ?= build
+BUILD_DIR ?= bin
 BENCH_DIR ?= benchmark-output
 
 .PHONY: all build test test-omp test-mpi bench clean

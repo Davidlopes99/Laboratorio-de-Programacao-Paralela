@@ -1,4 +1,5 @@
 # Build directories and compiled artifacts
+bin/
 build/
 benchmark-output/
 *.o
