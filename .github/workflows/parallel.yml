@@ -20,8 +20,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y openmpi-bin libopenmpi-dev
-      - name: Build and verify OpenMP + 19 MPI modes via Makefile
-        run: make test
+      - name: Build OpenMP and MPI binaries via Makefile
+        run: make build
+      - name: Verify OpenMP sorting via Makefile
+        run: make test-omp
+      - name: Verify all 19 MPI modes via Makefile
+        run: make test-mpi
       - name: Record OpenMP timings
         if: github.event_name != 'pull_request'
         run: make bench
