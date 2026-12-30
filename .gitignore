@@ -1,0 +1,31 @@
+# Build directories and compiled artifacts
+build/
+benchmark-output/
+*.o
+*.out
+*.exe
+*.obj
+*.pdb
+
+# Local IDE and OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Compiled binaries if built in-place
+Trabalho_OMP/bubble_sort
+Trabalho_OMP/test_sort
+Trabalho_OMP/benchmark
+Trabalho_mpi_1/Naive
+Trabalho_mpi_1/Bag_Of_Tasks
+Trabalhos_aula/MPI_Simples
+Trabalhos_aula/Mpi_multiplicacao_de_matrizes
+Trabalhos_aula/matriz_mpi
+Trabalhos_aula/mpi_*
+Trabalhos_aula/multi
+Trabalhos_aula/omp_*
+Trabalhos_aula/parallel_for*
+Trabalhos_aula/shared
+Trabalhos_aula/simd
+!Trabalhos_aula/*.c
